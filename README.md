@@ -2,7 +2,7 @@
 
 A mobile network has to serve changing traffic throughout the day, even when demand is low. A base station's energy consumption is likely to vary with that traffic, the power settings and the energy-saving mode in use. Estimating consumption from these measurements could help an engineer understand expected demand and investigate unusual operating conditions. This project compares several regression models for that task. Regression means predicting a numerical quantity rather than assigning an observation to a category.
 
-The starting point is the [original Python project](https://github.com/TechLeoo/Predictive-Modeling-for-5G-Energy-Consumption/tree/e500e6e94640f9ac4e3ca0e3fd8232aa6cc97250). Its scripts converted timestamps into date features, encoded base-station identifiers, randomly divided the observations and trained an XGBoost model. The redevelopment retains the original prediction problem but makes the evaluation reproducible and separates the stages of the experiment. The original evaluation script also imported predictions from a module that did not define them. The new entry point explicitly fits and evaluates each model.
+The analysis examines how network load, energy-saving modes and transmission power relate to the energy consumption recorded at 5G base stations. It compares a simple baseline with tree-based regression models and evaluates their predictions on a later period of observations. Keeping the stages of data preparation, model training and evaluation separate makes the results easier to understand and reproduce.
 
 ## What the data represents
 
