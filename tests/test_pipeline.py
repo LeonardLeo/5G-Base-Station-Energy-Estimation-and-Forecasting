@@ -4,7 +4,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pandas as pd
 import pytest
 from data import load_data, split_data, split_three, lagged_data, git_blob_sha
-from models import station_mean, forecast_experiment
+from models import station_mean, forecast_experiment, unseen_station_experiment
 from run import run
 
 
@@ -41,7 +41,7 @@ def test_complete_fixture_pipeline(sample, tmp_path):
     assert audit['unseen_stations'] == ['B_new']
     assert set(metrics.model) == {'median_baseline','random_forest','xgboost','lightgbm','station_mean'}
     assert metrics[['mae','rmse']].notna().all().all()
-    for name in ['metrics.csv','predictions.csv','audit.json','model_errors.png','hourly_predictions.png','validation.csv','forecast.json']:
+    for name in ['metrics.csv','predictions.csv','audit.json','model_errors.png','hourly_predictions.png','validation.csv','forecast.json','unseen_stations.json']:
         assert (tmp_path/'output'/name).is_file()
 
 
@@ -78,3 +78,11 @@ def test_forecast_uses_lags_not_current_inputs(sample):
     assert "load" not in report["features"]
     assert "previous_Energy" in report["features"]
     assert report["test"]["linear"]["rmse"] < 1e-8
+
+
+def test_unseen_station_experiment(sample):
+    df, _ = load_data(sample, verify_source=False)
+    result = unseen_station_experiment(df, trees=2, jobs=1)
+    assert result['train_rows'] + result['test_rows'] == len(df)
+    assert result['train_stations'] + result['test_stations'] == df.BS.nunique()
+    assert set(result['metrics']) == {'station_mean','median_baseline','random_forest','xgboost','lightgbm'}

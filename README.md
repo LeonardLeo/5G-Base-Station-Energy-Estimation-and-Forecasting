@@ -1,8 +1,6 @@
-# Estimating energy consumption at 5G base stations
+# 5G Base Station Energy Estimation and Forecasting
 
-A mobile network has to serve changing traffic throughout the day, even when demand is low. A base station's energy consumption is likely to vary with that traffic, the power settings and the energy-saving mode in use. Estimating consumption from these measurements could help an engineer understand expected demand and investigate unusual operating conditions. This project compares several regression models for that task. Regression means predicting a numerical quantity rather than assigning an observation to a category.
-
-The starting point is the [original Python project](https://github.com/TechLeoo/Predictive-Modeling-for-5G-Energy-Consumption/tree/e500e6e94640f9ac4e3ca0e3fd8232aa6cc97250). Its scripts converted timestamps into date features, encoded base-station identifiers, randomly divided the observations and trained an XGBoost model. The redevelopment retains the original prediction problem but makes the evaluation reproducible and separates the stages of the experiment. The original evaluation script also imported predictions from a module that did not define them. The new entry point explicitly fits and evaluates each model.
+The dataset used in this project records energy consumption, network load, transmission power and energy-saving modes at 5G base stations. I compare models for estimating energy consumption from observed operating measurements, predicting it one hour in advance and estimating it at stations excluded from model training.
 
 ## What the data represents
 
@@ -37,7 +35,7 @@ Mean absolute error (MAE) measures the average size of prediction errors. Root m
 
 ## Run the experiment
 
-Use Python 3.10 or later with an isolated environment. From the extracted project directory:
+Use Python 3.10 or later with an isolated environment. From the repository root:
 
 ```bash
 python -m venv .venv
@@ -53,11 +51,25 @@ If you have permission to use the original data, download the exact raw file fro
 python run.py --data 5G_energy_consumption_dataset.csv --output results/full
 ```
 
-The default execution uses two worker threads and compares the three tree models, the median baseline and a historical station mean. It also runs a separate one-hour-ahead forecasting experiment. The `--jobs` and `--trees` flags let you adjust computational cost. The experiment deliberately rejects substitute or modified CSVs through the command-line interface. The test suite uses separately generated fixtures through the Python API, which is useful for checking behaviour without distributing the original data.
+The default execution uses two worker threads and compares the three tree models, the median baseline and a historical station mean. It also runs one-hour-ahead forecasting and a station-held-out experiment. The `--jobs` and `--trees` flags let you adjust computational cost. The experiment deliberately rejects substitute or modified CSVs through the command-line interface. The test suite uses separately generated fixtures through the Python API, which is useful for checking behaviour without distributing the original data.
 
 ## Results and limitations
 
-The full experiment has now been run in Python using the original 92,629-row CSV, retrieved from its pinned source and verified by the loader. All three automated tests also passed. The [execution logs and results archive](https://github.com/LeonardLeo/5G_Energy_Modelling/actions/runs/47638629216) contain the actual model scores and generated charts.
+The [full-data workflow](https://github.com/LeonardLeo/5G_Energy_Modelling/actions/runs/47652718501) ran all three experiments using the original 92,629-row CSV.
+
+### Estimating energy from operating measurements
+
+The model selection criterion was validation RMSE. Random Forest achieved the lowest validation RMSE, at 2.856, and was selected before evaluating the final period.
+
+| Model | Validation MAE | Validation RMSE | Validation R² |
+| --- | ---: | ---: | ---: |
+| Historical station mean | 3.432 | 5.132 | 0.8581 |
+| Median baseline | 10.369 | 14.234 | -0.0916 |
+| Random Forest | 1.859 | 2.856 | 0.9561 |
+| XGBoost | 3.057 | 4.021 | 0.9129 |
+| LightGBM | 2.329 | 3.099 | 0.9483 |
+
+On the final chronological holdout, the models produced the following results.
 
 | Model | MAE | RMSE | R² |
 | --- | ---: | ---: | ---: |
@@ -66,13 +78,38 @@ The full experiment has now been run in Python using the original 92,629-row CSV
 | XGBoost | 3.131 | 4.063 | 0.9170 |
 | LightGBM | 2.433 | 3.225 | 0.9477 |
 
-Random Forest gave the lowest error on the chronological holdout. Its average absolute error was around 1.74 on the original energy scale, compared with 10.89 for a model that simply predicts the training median. This suggests that the operational measurements and station identifiers contain information useful for estimating energy consumption.
+The selected Random Forest model had the lowest error of the three tree models. Its fit and prediction time was about 131 seconds on the hosted CPU runner, compared with less than one second for LightGBM. Those timings depend on the configuration and hardware.
 
-The comparison also shows a practical trade-off. Random Forest took about 182 seconds to fit and predict on the hosted CPU runner, whereas LightGBM took about one second. LightGBM had a larger error but may be worth considering when computational time matters. These timings are specific to the tested configurations and environment.
+### Forecasting one hour ahead
 
-These scores are from the initial fixed-model comparison. The revised experiment adds a validation period and selects the model before reporting test results. The expanded results will be recorded from the corresponding workflow run. Neither experiment establishes performance at entirely unfamiliar stations.
+Estimating energy using operating measurements taken at the same time is different from forecasting energy using information available beforehand. To test the latter, I joined each station observation to its reading exactly one hour earlier. Gaps are not treated as consecutive hours. The experiment retained 66,120 eligible observations, including 4,565 in the test period.
 
-A chronological holdout evaluates estimates of later energy values given observed contemporaneous load, mode and transmission power. It is not a forecast of future energy from information available in advance. To make such a forecast, future operating inputs would have to be known, planned or forecast separately. The separate forecasting experiment matches each observation to the same station exactly one hour earlier. It compares the persistence baseline, which predicts that the previous reading will repeat, with linear regression using earlier energy, load, mode and power values and the known target hour. Missing hours are excluded rather than bridged. This is a rolling one-hour-ahead experiment, assuming those prior readings are available. Additional validation across multiple time windows and unfamiliar stations, and a review of source measurement definitions would be needed for a deployment decision. The experiment identifies predictive associations rather than causal energy savings.
+The persistence baseline simply repeats the previous energy reading. The linear model uses previous energy, load, energy-saving mode and transmission power, together with the known target hour.
+
+| Model | Validation RMSE | Test MAE | Test RMSE | Test R² |
+| --- | ---: | ---: | ---: | ---: |
+| Persistence | 2.846 | 1.601 | 2.448 | 0.9713 |
+| Linear regression | 2.682 | 1.743 | 2.459 | 0.9711 |
+
+Linear regression was selected on validation RMSE. On the held-out period it did not improve on persistence: the previous reading alone gave slightly lower MAE and RMSE. A more complex forecast is therefore not automatically preferable for this dataset.
+
+### Estimating consumption at unfamiliar stations
+
+The third experiment holds out all records from 185 stations, leaving 738 stations for training. It tests transfer to different stations, not forecasting at a later time. The station-mean baseline falls back to the global training mean for unfamiliar identifiers.
+
+| Model | MAE | RMSE | R² |
+| --- | ---: | ---: | ---: |
+| Historical station mean | 11.570 | 14.720 | -0.0051 |
+| Median baseline | 11.241 | 15.483 | -0.1120 |
+| Random Forest | 3.655 | 5.298 | 0.8698 |
+| XGBoost | 3.814 | 5.379 | 0.8658 |
+| LightGBM | 3.716 | 5.295 | 0.8699 |
+
+All three tree models improve on the simple baselines at unfamiliar stations. However, their errors are larger than those in the chronological holdout. LightGBM and Random Forest have nearly identical RMSE in this experiment. One group split is not enough to establish that either model will consistently outperform the other.
+
+### Limitations
+
+The source does not establish the energy measurement unit or how the observations were collected. The results are descriptive predictive experiments, not evidence of causal energy savings. The forecasting experiment assumes that the preceding hourly measurements are available when each prediction is made. Additional time windows and station-held-out splits would be needed before considering deployment.
 
 ## Repository layout
 
@@ -80,8 +117,6 @@ A chronological holdout evaluates estimates of later energy values given observe
 - `models.py`: preprocessing, estimator definitions and scoring.
 - `run.py`: command-line experiment, audit records and figures.
 - `tests/test_pipeline.py`: source guard, temporal isolation and complete fixture execution.
-- `results/fixture_test_log.txt`: actual local test output.
-- `results/verification.md`: engineering checkpoints and remaining verification.
 - `requirements.txt`: runtime and test dependencies.
 
-The included GitHub Actions workflow runs the tests and attempts the full experiment using the pinned source after upload. It uploads aggregate results and execution logs rather than the raw CSV or row-level predictions. Run it only if access and use of the original data are authorised. The workflow has passed on GitHub using the original source. The archived results contain aggregate metrics and charts, not the original dataset.
+The GitHub Actions workflow runs the tests and the complete experiment on the pinned source when authorised. Its artifacts contain aggregate metrics and charts rather than the original dataset or individual prediction records.
