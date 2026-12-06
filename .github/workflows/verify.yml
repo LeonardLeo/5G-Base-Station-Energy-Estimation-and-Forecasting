@@ -1,0 +1,32 @@
+name: Verify energy modelling
+on:
+  workflow_dispatch:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: Retrieve pinned source and execute full pipeline
+        run: |
+          curl --fail --location --retry 2 -o 5G_energy_consumption_dataset.csv https://raw.githubusercontent.com/TechLeoo/Predictive-Modeling-for-5G-Energy-Consumption/e500e6e94640f9ac4e3ca0e3fd8232aa6cc97250/5G_energy_consumption_dataset.csv
+          mkdir -p results/full
+          set -o pipefail
+          python run.py --data 5G_energy_consumption_dataset.csv --output results/full | tee results/full/execution.log
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: verified-model-results
+          path: |
+            results/full/audit.json
+            results/full/metrics.csv
+            results/full/*.png
+            results/full/execution.log
