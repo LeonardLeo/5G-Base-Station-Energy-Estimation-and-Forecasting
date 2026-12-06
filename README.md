@@ -2,11 +2,11 @@
 
 A mobile network has to serve changing traffic throughout the day, even when demand is low. A base station's energy consumption is likely to vary with that traffic, the power settings and the energy-saving mode in use. Estimating consumption from these measurements could help an engineer understand expected demand and investigate unusual operating conditions. This project compares several regression models for that task. Regression means predicting a numerical quantity rather than assigning an observation to a category.
 
-The starting point is the [original Python project](https://github.com/TechLeoo/Predictive-Modeling-for-5G-Energy-Consumption/tree/e500e6e94640f9ac4e3ca0e3fd8232aa6cc97250). Its scripts converted timestamps into date features, encoded base-station identifiers, randomly divided the observations and trained an XGBoost model. The redevelopment retains the original prediction problem but makes the evaluation reproducible and separates the stages of the experiment. The original evaluation script also imported predictions from a module that did not define them; the new entry point explicitly fits and evaluates each model.
+The starting point is the [original Python project](https://github.com/TechLeoo/Predictive-Modeling-for-5G-Energy-Consumption/tree/e500e6e94640f9ac4e3ca0e3fd8232aa6cc97250). Its scripts converted timestamps into date features, encoded base-station identifiers, randomly divided the observations and trained an XGBoost model. The redevelopment retains the original prediction problem but makes the evaluation reproducible and separates the stages of the experiment. The original evaluation script also imported predictions from a module that did not define them. The new entry point explicitly fits and evaluates each model.
 
 ## What the data represents
 
-The source file is [5G_energy_consumption_dataset.csv](https://github.com/TechLeoo/Predictive-Modeling-for-5G-Energy-Consumption/blob/e500e6e94640f9ac4e3ca0e3fd8232aa6cc97250/5G_energy_consumption_dataset.csv), pinned to commit `e500e6e94640f9ac4e3ca0e3fd8232aa6cc97250`. The Git blob identifier is `c7db4696092a3adcdbd8a61a25599de10f0b0b1c`. The expected source contains 92,629 rows; the loader checks both the row count and the exact file bytes before a full experiment. The file is not redistributed here because its original upstream licence and measurement documentation have not been established.
+The source file is [5G_energy_consumption_dataset.csv](https://github.com/TechLeoo/Predictive-Modeling-for-5G-Energy-Consumption/blob/e500e6e94640f9ac4e3ca0e3fd8232aa6cc97250/5G_energy_consumption_dataset.csv), pinned to commit `e500e6e94640f9ac4e3ca0e3fd8232aa6cc97250`. The Git blob identifier is `c7db4696092a3adcdbd8a61a25599de10f0b0b1c`. The expected source contains 92,629 rows. The loader checks both the row count and the exact file bytes before a full experiment. The file is not redistributed here because its original upstream licence and measurement documentation have not been established.
 
 | Column | Role |
 |---|---|
@@ -14,8 +14,8 @@ The source file is [5G_energy_consumption_dataset.csv](https://github.com/TechLe
 | `BS` | Base-station identifier, treated as a category rather than a numerical scale. |
 | `Energy` | The numerical target to estimate. Its physical unit is not independently verified. |
 | `load` | Recorded load measurement. |
-| `ESMODE` | Recorded energy-saving mode value; the precise encoding is not documented. |
-| `TXpower` | Recorded transmission-power measurement; the physical unit is not verified. |
+| `ESMODE` | Recorded energy-saving mode value. The precise encoding is not documented. |
+| `TXpower` | Recorded transmission-power measurement. The physical unit is not verified. |
 
 For example, the first source observation is station `B_0` at 01:00 on 1 January 2023, with `Energy` equal to 64.27503737, `load` equal to 0.48793617, `ESMODE` equal to 0 and `TXpower` equal to 7.1017189835. That is a concrete example of the inputs and target, not evidence that any one feature causes a change in consumption. The source does not establish whether the observations are simulated or measured in a live network.
 
@@ -57,7 +57,20 @@ The default execution uses two worker threads and trains all four models. The `-
 
 ## Results and limitations
 
-Three automated tests passed locally, including a complete fixture run with the baseline, Random Forest, XGBoost and LightGBM. This establishes that those code paths execute on a controlled input, not that the models perform well on the original dataset. The execution environment could read the original source metadata and selected rows through the GitHub connection but could not download the complete file into the Python runtime. No original-data scores or plots have been produced in this package. The [test log](results/fixture_test_log.txt) records the actual test outcome, including a LightGBM feature-name warning.
+The full experiment has now been run in Python using the original 92,629-row CSV, retrieved from its pinned source and verified by the loader. All three automated tests also passed. The [execution logs and results archive](https://github.com/LeonardLeo/5G_Energy_Modelling/actions/runs/47638629216) contain the actual model scores and generated charts.
+
+| Model | MAE | RMSE | R² |
+| --- | ---: | ---: | ---: |
+| Median baseline | 10.892 | 15.178 | -0.1589 |
+| Random Forest | 1.739 | 2.629 | 0.9652 |
+| XGBoost | 3.131 | 4.063 | 0.9170 |
+| LightGBM | 2.433 | 3.225 | 0.9477 |
+
+Random Forest gave the lowest error on the chronological holdout. Its average absolute error was around 1.74 on the original energy scale, compared with 10.89 for a model that simply predicts the training median. This suggests that the operational measurements and station identifiers contain information useful for estimating energy consumption.
+
+The comparison also shows a practical trade-off. Random Forest took about 182 seconds to fit and predict on the hosted CPU runner, whereas LightGBM took about one second. LightGBM had a larger error but may be worth considering when computational time matters. These timings are specific to the tested configurations and environment.
+
+These are fixed-model comparisons on one held-out period. The results do not establish a winning model on a new independent test period, because a separate validation period has not yet been used. They also do not show how well the models predict energy at unfamiliar stations.
 
 A chronological holdout evaluates estimates of later energy values given observed contemporaneous load, mode and transmission power. It is not a forecast of future energy from information available in advance. To make such a forecast, future operating inputs would have to be known, planned or forecast separately. Additional validation across multiple time windows and stations, comparison with a persistence baseline where appropriate, and a review of source measurement definitions would be needed for a deployment decision. The experiment identifies predictive associations rather than causal energy savings.
 
@@ -71,4 +84,4 @@ A chronological holdout evaluates estimates of later energy values given observe
 - `results/verification.md`: engineering checkpoints and remaining verification.
 - `requirements.txt`: runtime and test dependencies.
 
-The included GitHub Actions workflow runs the tests and attempts the full experiment using the pinned source after upload. It uploads aggregate results and execution logs rather than the raw CSV or row-level predictions. Run it only if access and use of the original data are authorised. The workflow has not yet run on GitHub.
+The included GitHub Actions workflow runs the tests and attempts the full experiment using the pinned source after upload. It uploads aggregate results and execution logs rather than the raw CSV or row-level predictions. Run it only if access and use of the original data are authorised. The workflow has passed on GitHub using the original source. The archived results contain aggregate metrics and charts, not the original dataset.
