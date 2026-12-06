@@ -55,7 +55,7 @@ The default execution uses two worker threads and compares the three tree models
 
 ## Results and limitations
 
-The [full-data workflow](https://github.com/LeonardLeo/5G_Energy_Modelling/actions/runs/47652718501) ran all three experiments using the original 92,629-row CSV.
+The [full-data workflow](https://github.com/LeonardLeo/5G-Base-Station-Energy-Estimation-and-Forecasting/actions/runs/47684881541) ran all three experiments using the original 92,629-row CSV.
 
 ### Estimating energy from operating measurements
 
@@ -73,12 +73,13 @@ On the final chronological holdout, the models produced the following results.
 
 | Model | MAE | RMSE | R² |
 | --- | ---: | ---: | ---: |
+| Historical station mean | 3.433 | 4.986 | 0.8749 |
 | Median baseline | 10.892 | 15.178 | -0.1589 |
 | Random Forest | 1.739 | 2.629 | 0.9652 |
 | XGBoost | 3.131 | 4.063 | 0.9170 |
 | LightGBM | 2.433 | 3.225 | 0.9477 |
 
-The selected Random Forest model had the lowest error of the three tree models. Its fit and prediction time was about 131 seconds on the hosted CPU runner, compared with less than one second for LightGBM. Those timings depend on the configuration and hardware.
+The selected Random Forest model had the lowest error of the three tree models. In the linked run, fitting and predicting took about 212 seconds for Random Forest and 1.2 seconds for LightGBM. LightGBM trades some accuracy on the chronological holdout for much shorter execution time on that runner. Timings depend on the configuration and hardware.
 
 ### Forecasting one hour ahead
 
