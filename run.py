@@ -9,7 +9,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from data import load_data, split_three, FEATURES
-from models import make_models, make_pipeline, evaluate, station_mean, forecast_experiment
+from models import make_models, make_pipeline, evaluate, station_mean, forecast_experiment, unseen_station_experiment
 
 
 def run(path, output, *, verify_source=True, trees=100, jobs=2):
@@ -67,6 +67,9 @@ def run(path, output, *, verify_source=True, trees=100, jobs=2):
     forecast = forecast_experiment(df, validation.Time.min(), cutoff)
     (output/'forecast.json').write_text(json.dumps(forecast, indent=2)+'\n')
     print(json.dumps({'forecast':forecast}), flush=True)
+    unseen = unseen_station_experiment(df, trees=trees, jobs=jobs)
+    (output/'unseen_stations.json').write_text(json.dumps(unseen, indent=2)+'\n')
+    print(json.dumps({'unseen_station_experiment': unseen}), flush=True)
     return audit, metrics
 
 
