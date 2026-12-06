@@ -66,3 +66,20 @@ def forecast_experiment(df, validation_start, test_start):
             "validation":scores,
             "test":{"persistence":evaluate(test.Energy,test.previous_Energy),
                     "linear":evaluate(test.Energy,model.predict(test[features]))}}
+
+def unseen_station_experiment(df, trees=100, jobs=2):
+    """Hold out entire stations; this measures spatial transfer, not forecasting."""
+    from sklearn.model_selection import GroupShuffleSplit
+    splitter = GroupShuffleSplit(n_splits=1, test_size=.2, random_state=42)
+    train_idx, test_idx = next(splitter.split(df, groups=df.BS))
+    train, test = df.iloc[train_idx], df.iloc[test_idx]
+    assert not set(train.BS).intersection(test.BS)
+    scores = {"station_mean": evaluate(test.Energy, station_mean(train, test))}
+    for name, estimator in make_models(trees=trees, jobs=jobs).items():
+        model = make_pipeline(estimator)
+        model.fit(train[FEATURES], train.Energy)
+        scores[name] = evaluate(test.Energy, model.predict(test[FEATURES]))
+    return {"train_rows": len(train), "test_rows": len(test),
+            "train_stations": int(train.BS.nunique()),
+            "test_stations": int(test.BS.nunique()), "seed": 42,
+            "metrics": scores}
