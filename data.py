@@ -54,3 +54,25 @@ def split_data(df, test_fraction=0.2):
     train = df.loc[df.Time < cutoff].copy()
     test = df.loc[df.Time >= cutoff].copy()
     return train, test, cutoff
+
+
+def split_three(df):
+    """Divide complete timestamps into training, validation and test periods."""
+    times = df.Time.drop_duplicates().sort_values()
+    if len(times) < 5:
+        raise ValueError("Need at least five distinct timestamps")
+    validation_start = times.iloc[int(len(times)*.6)]
+    test_start = times.iloc[int(len(times)*.8)]
+    return (df.loc[df.Time < validation_start].copy(),
+            df.loc[(df.Time >= validation_start) & (df.Time < test_start)].copy(),
+            df.loc[df.Time >= test_start].copy())
+
+
+def lagged_data(df):
+    """Match each record to the same station exactly one hour earlier."""
+    if df.duplicated(["BS", "Time"]).any():
+        raise ValueError("Ambiguous station and timestamp keys")
+    history = df[["BS", "Time", "Energy", "load", "ESMODE", "TXpower"]].copy()
+    history["Time"] += pd.Timedelta(hours=1)
+    history = history.rename(columns={c: "previous_"+c for c in ["Energy", "load", "ESMODE", "TXpower"]})
+    return df.merge(history, on=["BS", "Time"], how="inner", validate="one_to_one").sort_values("Time")

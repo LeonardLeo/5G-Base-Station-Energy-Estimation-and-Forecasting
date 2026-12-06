@@ -2,12 +2,16 @@ name: Verify energy modelling
 on:
   workflow_dispatch:
   push:
+    branches: [main, portfolio/energy-validation]
+    paths-ignore: ['README.md', 'results/*.md']
   pull_request:
+    paths-ignore: ['README.md', 'results/*.md']
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,5 +32,7 @@ jobs:
           path: |
             results/full/audit.json
             results/full/metrics.csv
+            results/full/validation.csv
+            results/full/forecast.json
             results/full/*.png
             results/full/execution.log
