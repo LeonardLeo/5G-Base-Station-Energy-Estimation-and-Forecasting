@@ -34,5 +34,6 @@ jobs:
             results/full/metrics.csv
             results/full/validation.csv
             results/full/forecast.json
+            results/full/unseen_stations.json
             results/full/*.png
             results/full/execution.log

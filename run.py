@@ -41,7 +41,9 @@ def run(path, output, *, verify_source=True, trees=100, jobs=2):
         results.append(row)
     station_pred = station_mean(development, test)
     predictions['station_mean'] = station_pred
-    results.append({'model':'station_mean', **evaluate(test.Energy, station_pred), 'seconds':None})
+    station_row = {'model':'station_mean', **evaluate(test.Energy, station_pred), 'seconds':None}
+    results.append(station_row)
+    print(json.dumps(station_row), flush=True)
     metrics = pd.DataFrame(results)
     metrics.to_csv(output/'metrics.csv', index=False)
     predictions.to_csv(output/'predictions.csv', index=False)
