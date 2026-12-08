@@ -3,9 +3,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main, portfolio/energy-validation]
-    paths-ignore: ['README.md', 'results/*.md']
+    # Report-only changes have a separate original-data verification workflow.
+    paths: ['data.py', 'models.py', 'run.py', 'requirements.txt', 'tests/test_pipeline.py']
   pull_request:
-    paths-ignore: ['README.md', 'results/*.md']
+    paths: ['data.py', 'models.py', 'run.py', 'requirements.txt', 'tests/test_pipeline.py']
 permissions:
   contents: read
 jobs:

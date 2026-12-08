@@ -4,7 +4,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import pandas as pd
 import numpy as np
 import pytest
-from operations_report import exact_lag,forecast,summarise_forecast,build,stats
+from operations_report import exact_lag,forecast,summarise_forecast,build,stats,operating_profile
 from data import split_three
 
 @pytest.fixture
@@ -54,3 +54,12 @@ def test_aggregate_summary(frame):
     assert all(x["train_stations"]+x["test_stations"]==8 for x in r["transfer"]["splits"])
     assert all(f["common"]["persistence"]["n"]==r["common_n"] for f in r["forecasts"])
     assert all(f["selected"]==min(f["validation"],key=lambda m:f["validation"][m]["rmse"]) for f in r["forecasts"])
+
+def test_operating_profile(frame):
+    r=operating_profile(frame,frame)
+    p=r["profiles"][0]
+    assert p["n"]==len(frame)
+    assert sum(x["n"] for x in p["cells"])==p["visible_n"]
+    assert all(x["n"]>=20 and x["p10"]<=x["median"]<=x["p90"] for x in p["cells"])
+    assert r["profiles"][1]["n"]+r["profiles"][2]["n"]==len(frame)
+    assert len(r["cuts"]["TXpower"])==1

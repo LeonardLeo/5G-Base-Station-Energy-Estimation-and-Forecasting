@@ -26,19 +26,30 @@ with sync_playwright() as p:
         page.locator("#hour").focus();page.keyboard.press("End")
         if int(page.locator("#hour").get_attribute("max"))>0:assert before!=page.locator("#hourdetail").inner_text()
     shot("forecast-24h")
-    page.get_by_role("button",name="02 Station transfer").click()
+    page.locator('[data-tab="transfer"]').click()
     assert "travel between stations" in page.locator("h1").inner_text()
     page.get_by_role("button",name="71",exact=True).click()
     assert page.locator('[data-seed="71"]').get_attribute("aria-pressed")=="true"
     shot("transfer-desktop")
-    page.get_by_role("button",name="03 Method & coverage").click()
+    page.locator('[data-tab="operating"]').click()
+    assert "recorded energy" in page.locator("h1").inner_text()
+    page.locator('[data-mode="nonzero"]').click()
+    assert page.locator('[data-mode="nonzero"]').get_attribute("aria-pressed")=="true"
+    if page.locator("[data-cell]").count():
+        cell=page.locator("[data-cell]").last
+        key=cell.get_attribute("data-cell");cell.click()
+        assert page.locator('[data-cell="'+key+'"]').get_attribute("aria-pressed")=="true"
+    shot("operating-desktop")
+    page.locator('[data-tab="methods"]').click()
     assert "Read the experiment" in page.locator("h1").inner_text()
     with page.expect_download() as dl:page.locator("#download").click()
     assert dl.value.suggested_filename=="energy-operations-summary.json"
     page.set_viewport_size({"width":390,"height":844})
-    page.get_by_role("button",name="01 Forecast review").click()
+    page.locator('[data-tab="forecast"]').click()
     page.get_by_role("button",name="6h",exact=True).click()
     shot("forecast-mobile")
+    page.locator('[data-tab="operating"]').click()
+    shot("operating-mobile")
     assert not errors,errors
     browser.close()
 for f in sorted(out.glob("*.jpg")):

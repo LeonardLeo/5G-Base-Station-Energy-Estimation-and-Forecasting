@@ -1,6 +1,7 @@
 """Aggregate retrospective energy evaluation; no station-level records are exported."""
 from pathlib import Path
 import argparse,json,shutil
+from importlib.metadata import version
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
@@ -106,6 +107,31 @@ def transfer(df):
                 if len(g)>=MIN_GROUP:cohorts.append({"label":label,"n":len(g),"metrics":{m:stats(g,m) for m in ["mean","linear","boosted"]}})
     return {"splits":splits,"load_groups":cohorts,"features":features}
 
+def operating_profile(df,train):
+    """Descriptive operating cells with common training-derived cut points."""
+    cuts={k:np.unique(train[k].quantile([.25,.5,.75]).dropna().to_numpy()).tolist() for k in ["load","TXpower"]}
+    rows=[]
+    for mode,frame in [("all",df),("zero",df[df.ESMODE.eq(0)]),("nonzero",df[df.ESMODE.notna()&df.ESMODE.ne(0)])]:
+        f=frame.dropna(subset=["load","TXpower"]).copy()
+        f["load_band"]=np.searchsorted(cuts["load"],f.load,side="left")
+        f["power_band"]=np.searchsorted(cuts["TXpower"],f.TXpower,side="left")
+        cells=[]
+        for (i,j),g in f.groupby(["load_band","power_band"]):
+            if len(g)<MIN_GROUP:continue
+            q=g.Energy.quantile([.1,.5,.9])
+            cells.append({"load":int(i),"power":int(j),"n":len(g),"mean":float(g.Energy.mean()),
+                          "p10":float(q.loc[.1]),"median":float(q.loc[.5]),"p90":float(q.loc[.9])})
+        correlations={}
+        for k in ["load","TXpower"]:
+            g=frame.dropna(subset=[k])[["BS",k,"Energy"]].copy()
+            centered=g[[k,"Energy"]]-g.groupby("BS")[[k,"Energy"]].transform("mean")
+            a=g[k].corr(g.Energy) if g[k].nunique()>1 and g.Energy.nunique()>1 else np.nan
+            b=centered[k].corr(centered.Energy) if centered[k].std()>1e-12 and centered.Energy.std()>1e-12 else np.nan
+            correlations[k]={"pooled":float(a) if np.isfinite(a) else None,
+                             "within_station":float(b) if np.isfinite(b) else None}
+        rows.append({"mode":mode,"n":len(frame),"visible_n":sum(c["n"] for c in cells),"cells":cells,"correlations":correlations})
+    return {"cuts":cuts,"profiles":rows}
+
 def build(df,audit):
     train,val,test=split_three(df)
     frames=[];infos=[]
@@ -128,7 +154,8 @@ def build(df,audit):
         "rows":len(df),"stations":df.BS.nunique(),"start":str(df.Time.min()),"end":str(df.Time.max()),
         "validation_start":str(val.Time.min()),"test_start":str(test.Time.min()),"test_rows":len(test),
         "common_n":len(common),"minimum_group":MIN_GROUP,"load_edges":edges.tolist(),"forecasts":forecasts,
-        "transfer":transfer(df)}
+        "transfer":transfer(df),"operating":operating_profile(df,train),
+        "versions":{k:version(k) for k in ["pandas","numpy","scikit-learn"]}}
 
 def run(path,out,verify=True):
     df,audit=load_data(path,verify_source=verify)
