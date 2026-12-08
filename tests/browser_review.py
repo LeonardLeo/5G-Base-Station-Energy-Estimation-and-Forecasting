@@ -25,6 +25,8 @@ with sync_playwright() as p:
         before=page.locator("#hourdetail").inner_text()
         page.locator("#hour").focus();page.keyboard.press("End")
         if int(page.locator("#hour").get_attribute("max"))>0:assert before!=page.locator("#hourdetail").inner_text()
+    page.locator("#cohort").blur()
+    page.locator("#hour").blur() if page.locator("#hour").count() else None
     shot("forecast-24h")
     page.locator('[data-tab="transfer"]').click()
     assert "travel between stations" in page.locator("h1").inner_text()
@@ -39,6 +41,7 @@ with sync_playwright() as p:
         cell=page.locator("[data-cell]").last
         key=cell.get_attribute("data-cell");cell.click()
         assert page.locator('[data-cell="'+key+'"]').get_attribute("aria-pressed")=="true"
+    assert "Minimum 20 per cell" in page.locator(".stats").inner_text()
     shot("operating-desktop")
     page.locator('[data-tab="methods"]').click()
     assert "Read the experiment" in page.locator("h1").inner_text()
@@ -47,9 +50,18 @@ with sync_playwright() as p:
     page.set_viewport_size({"width":390,"height":844})
     page.locator('[data-tab="forecast"]').click()
     page.get_by_role("button",name="6h",exact=True).click()
+    assert page.locator("section.panel:visible").count()==1
     shot("forecast-mobile")
+    page.locator('[data-panel="1"]').click()
+    assert page.locator("section.panel:visible h2").inner_text()=="Model comparison"
+    shot("forecast-mobile-models")
+    page.locator('[data-panel="3"]').click()
+    assert "Coverage" in page.locator("section.panel:visible h2").inner_text()
     page.locator('[data-tab="operating"]').click()
+    assert page.locator("section.panel:visible").count()==1
     shot("operating-mobile")
+    page.locator('[data-panel="1"]').click()
+    assert "Association" in page.locator("section.panel:visible h2").inner_text()
     assert not errors,errors
     browser.close()
 for f in sorted(out.glob("*.jpg")):
@@ -57,4 +69,4 @@ for f in sorted(out.glob("*.jpg")):
     for i in range(0,len(raw),6000):print(f"SHOT_{f.stem}_{i//6000} "+raw[i:i+6000],flush=True)
 raw=base64.b64encode((out/"report-data.js").read_bytes()).decode()
 for i in range(0,len(raw),6000):print(f"REPORT_DATA_{i//6000} "+raw[i:i+6000],flush=True)
-print("Browser checks passed: horizon, model, cohort, hourly navigation, station split, download, mobile overflow.",flush=True)
+print("Browser checks passed: horizon, model, cohort, hourly navigation, station split, mode filter, heatmap cells, download, mobile detail panels and overflow.",flush=True)

@@ -127,7 +127,8 @@ def operating_profile(df,train):
             centered=g[[k,"Energy"]]-g.groupby("BS")[[k,"Energy"]].transform("mean")
             a=g[k].corr(g.Energy) if g[k].nunique()>1 and g.Energy.nunique()>1 else np.nan
             b=centered[k].corr(centered.Energy) if centered[k].std()>1e-12 and centered.Energy.std()>1e-12 else np.nan
-            correlations[k]={"pooled":float(a) if np.isfinite(a) else None,
+            correlations[k]={"varying_stations":int((g.groupby("BS")[k].nunique()>1).sum()),
+                             "pooled":float(a) if np.isfinite(a) else None,
                              "within_station":float(b) if np.isfinite(b) else None}
         rows.append({"mode":mode,"n":len(frame),"visible_n":sum(c["n"] for c in cells),"cells":cells,"correlations":correlations})
     return {"cuts":cuts,"profiles":rows}

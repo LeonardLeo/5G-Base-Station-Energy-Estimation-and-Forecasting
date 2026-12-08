@@ -63,3 +63,5 @@ def test_operating_profile(frame):
     assert all(x["n"]>=20 and x["p10"]<=x["median"]<=x["p90"] for x in p["cells"])
     assert r["profiles"][1]["n"]+r["profiles"][2]["n"]==len(frame)
     assert len(r["cuts"]["TXpower"])==1
+    assert p["correlations"]["TXpower"]["within_station"] is None
+    assert p["correlations"]["TXpower"]["varying_stations"]==0
