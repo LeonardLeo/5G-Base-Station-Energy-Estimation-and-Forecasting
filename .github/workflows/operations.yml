@@ -1,0 +1,36 @@
+name: Verify energy operations report
+on:
+  push:
+    branches: [main, 'portfolio/**']
+    paths: ['operations/**','operations_report.py','tests/test_operations.py','tests/browser_review.py','requirements-report.txt','.github/workflows/operations.yml','data.py','models.py','requirements.txt','README.md']
+  pull_request:
+    paths: ['operations/**','operations_report.py','tests/test_operations.py','tests/browser_review.py','requirements-report.txt','.github/workflows/operations.yml','data.py','models.py','requirements.txt','README.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt -r requirements-report.txt
+      - run: python -m pytest -q
+      - run: python -m playwright install --with-deps chromium
+      - name: Build from pinned original source
+        run: |
+          curl --fail --location --retry 2 -o 5G_energy_consumption_dataset.csv https://raw.githubusercontent.com/TechLeoo/Predictive-Modeling-for-5G-Energy-Consumption/e500e6e94640f9ac4e3ca0e3fd8232aa6cc97250/5G_energy_consumption_dataset.csv
+          python operations_report.py --data 5G_energy_consumption_dataset.csv
+      - run: python tests/browser_review.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: energy-operations-report
+          path: results/operations/
+          if-no-files-found: error
