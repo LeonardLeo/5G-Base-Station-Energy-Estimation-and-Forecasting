@@ -1,0 +1,49 @@
+"""Exercise the actual report in Chromium and capture screenshots for review."""
+from pathlib import Path
+import base64,json
+from playwright.sync_api import sync_playwright
+ROOT=Path(__file__).resolve().parents[1]
+out=ROOT/"results/operations"
+with sync_playwright() as p:
+    browser=p.chromium.launch()
+    page=browser.new_page(viewport={"width":1440,"height":1000},device_scale_factor=1)
+    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+    page.goto((out/"index.html").as_uri())
+    assert "How far ahead" in page.locator("h1").inner_text()
+    assert page.locator("#sourceStatus").inner_text()=="Verified historical source"
+    def shot(name):
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.screenshot(path=str(out/(name+".jpg")),type="jpeg",quality=86,full_page=True)
+    shot("forecast-desktop")
+    page.get_by_role("button",name="24h",exact=True).click()
+    assert page.locator('[data-h="24"]').get_attribute("aria-pressed")=="true"
+    page.select_option("#model","boosted")
+    assert page.locator("#model").input_value()=="boosted"
+    page.select_option("#cohort","test")
+    assert page.locator("#cohort").input_value()=="test"
+    if page.locator("#hour").count():
+        before=page.locator("#hourdetail").inner_text()
+        page.locator("#hour").focus();page.keyboard.press("End")
+        if int(page.locator("#hour").get_attribute("max"))>0:assert before!=page.locator("#hourdetail").inner_text()
+    shot("forecast-24h")
+    page.get_by_role("button",name="02 Station transfer").click()
+    assert "travel between stations" in page.locator("h1").inner_text()
+    page.get_by_role("button",name="71",exact=True).click()
+    assert page.locator('[data-seed="71"]').get_attribute("aria-pressed")=="true"
+    shot("transfer-desktop")
+    page.get_by_role("button",name="03 Method & coverage").click()
+    assert "Read the experiment" in page.locator("h1").inner_text()
+    with page.expect_download() as dl:page.locator("#download").click()
+    assert dl.value.suggested_filename=="energy-operations-summary.json"
+    page.set_viewport_size({"width":390,"height":844})
+    page.get_by_role("button",name="01 Forecast review").click()
+    page.get_by_role("button",name="6h",exact=True).click()
+    shot("forecast-mobile")
+    assert not errors,errors
+    browser.close()
+for f in sorted(out.glob("*.jpg")):
+    raw=base64.b64encode(f.read_bytes()).decode()
+    for i in range(0,len(raw),6000):print(f"SHOT_{f.stem}_{i//6000} "+raw[i:i+6000],flush=True)
+raw=base64.b64encode((out/"report-data.js").read_bytes()).decode()
+for i in range(0,len(raw),6000):print(f"REPORT_DATA_{i//6000} "+raw[i:i+6000],flush=True)
+print("Browser checks passed: horizon, model, cohort, hourly navigation, station split, download, mobile overflow.",flush=True)

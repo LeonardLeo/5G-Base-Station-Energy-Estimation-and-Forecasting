@@ -3,4 +3,4 @@ __pycache__/
 .pytest_cache/
 *.pyc
 5G_energy_consumption_dataset.csv
-results/full/predictions.csv
+results/
