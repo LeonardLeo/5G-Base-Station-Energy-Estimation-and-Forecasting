@@ -64,6 +64,26 @@ with sync_playwright() as p:
     page.locator('[data-panel="1"]').click()
     assert "Association" in page.locator("section.panel:visible h2").inner_text()
     assert not errors,errors
+    recorded=ROOT/"operations/report-data.js"
+    if recorded.is_file():
+        saved=json.loads(recorded.read_text().removeprefix("window.ENERGY_REPORT=").strip().removesuffix(";"))
+        fresh=json.loads((out/"summary.json").read_text())
+        for key in ["schema","source_verified","source_blob","rows","stations","common_n","test_rows"]:
+            assert saved[key]==fresh[key]
+        for a,b in zip(saved["forecasts"],fresh["forecasts"]):
+            assert a["hours"]==b["hours"] and a["test_n"]==b["test_n"]
+            if saved["versions"]==fresh["versions"]:
+                assert a["selected"]==b["selected"]
+                for model in a["common"]:
+                    assert abs(a["common"][model]["rmse"]-b["common"][model]["rmse"])<1e-6
+        page.set_viewport_size({"width":1440,"height":1000})
+        page.goto((ROOT/"operations/index.html").as_uri())
+        assert "How far ahead" in page.locator("h1").inner_text()
+        assert "1,733" in page.locator(".stats").inner_text()
+        page.locator('[data-tab="operating"]').click()
+        assert "Operating matrix" in page.locator("h2").first.inner_text()
+        assert not errors,errors
+        print("Recorded offline report and aggregate snapshot verified.")
     browser.close()
 for f in sorted(out.glob("*.jpg")):
     raw=base64.b64encode(f.read_bytes()).decode()
