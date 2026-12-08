@@ -14,6 +14,7 @@ with sync_playwright() as p:
     def shot(name):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.screenshot(path=str(out/(name+".jpg")),type="jpeg",quality=86,full_page=True)
+    assert page.locator(".bar-values small").count()>0
     shot("forecast-desktop")
     page.get_by_role("button",name="24h",exact=True).click()
     assert page.locator('[data-h="24"]').get_attribute("aria-pressed")=="true"
